@@ -16,7 +16,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import BinaryIO, Protocol, cast
 
-from ..errors import SecurityError
+from ..errors import ProcessContainmentError, SecurityError
 from ..hashing import strict_json_loads
 
 
@@ -76,6 +76,7 @@ _READ_ONLY_PROBE_ARGUMENTS = frozenset(
 _MAX_PROBE_OUTPUT_CHARS = 65_536
 _MAX_PROCESS_CONFIG_BYTES = 1_048_576
 _PROCESS_CLEANUP_TIMEOUT_SECONDS = 5.0
+_PROC_ROOT = Path("/proc")
 
 
 def _write_process_config(
@@ -237,7 +238,7 @@ def _run_posix_group(
     timeout: float,
     environment: Mapping[str, str],
 ) -> subprocess.CompletedProcess[str]:
-    """Kill same-process-group descendants on timeout; setsid() can escape this boundary."""
+    """Own the process group through return; setsid() can escape this boundary."""
 
     process: subprocess.Popen[bytes] = subprocess.Popen(
         argv,
@@ -254,9 +255,10 @@ def _run_posix_group(
         termination_error = _terminate_posix_group(process)
         final_stdout, final_stderr = _finish_terminated_process(process)
         if termination_error is not None:
-            raise SecurityError(
+            raise ProcessContainmentError(
                 "unable to terminate the timed-out process group"
             ) from termination_error
+        _wait_for_posix_group_exit(process.pid)
         raise subprocess.TimeoutExpired(
             argv,
             timeout,
@@ -267,10 +269,21 @@ def _run_posix_group(
         termination_error = _terminate_posix_group(process)
         _finish_terminated_process(process)
         if termination_error is not None:
-            raise SecurityError(
+            raise ProcessContainmentError(
                 "unable to terminate the interrupted process group"
             ) from termination_error
+        _wait_for_posix_group_exit(process.pid)
         raise
+
+    # A leader may exit while descendants close their inherited output pipes and
+    # continue running. Do not release a resource lease with those processes
+    # still owned by this invocation, even on exit zero or before decode errors.
+    termination_error = _terminate_posix_group(process)
+    if termination_error is not None:
+        raise ProcessContainmentError(
+            "unable to terminate the completed process group"
+        ) from termination_error
+    _wait_for_posix_group_exit(process.pid)
 
     return subprocess.CompletedProcess(
         argv,
@@ -296,23 +309,104 @@ def _terminate_posix_group(process: subprocess.Popen[bytes]) -> OSError | None:
     return None
 
 
+def _linux_group_snapshot(group: int) -> dict[tuple[int, int, int], str]:
+    """Observe all tasks: a zombie leader can still have live worker threads."""
+    members: dict[tuple[int, int, int], str] = {}
+    for entry in _PROC_ROOT.iterdir():
+        if not entry.name.isdecimal():
+            continue
+        # comm may contain spaces, ')' and newlines; split after its last ')'.
+        fields = (entry / "stat").read_bytes().rsplit(b")", 1)[1].split()
+        if int(fields[2]) != group:
+            continue
+        observed = False
+        for task in (entry / "task").iterdir():
+            if not task.name.isdecimal():
+                continue
+            fields = (task / "stat").read_bytes().rsplit(b")", 1)[1].split()
+            if int(fields[2]) != group:
+                raise ValueError("process group membership changed during observation")
+            identity = (int(entry.name), int(task.name), int(fields[19]))
+            members[identity] = fields[0].decode("ascii")
+            observed = True
+        if not observed:
+            raise ValueError("cannot observe process group threads")
+    return members
+
+
+def _posix_group_has_live_tasks(group: int) -> bool:
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError:
+        return False
+    if sys.platform != "linux":
+        # Other POSIX systems must confirm group disappearance; no Linux procfs
+        # semantics are inferred for them. An unobservable group fails closed.
+        return True
+    first = _linux_group_snapshot(group)
+    if any(state not in {"Z", "X", "x"} for state in first.values()):
+        return True
+    second = _linux_group_snapshot(group)
+    if not first or not second:
+        # A process may have exited while /proc was being enumerated. Only an
+        # absent group, never an empty/incomplete scan, proves it is finished.
+        try:
+            os.killpg(group, 0)
+        except ProcessLookupError:
+            return False
+        return True
+    return any(state not in {"Z", "X", "x"} for state in second.values()) or not (
+        second.keys() <= first.keys()
+    )
+
+
+def _wait_for_posix_group_exit(group: int) -> None:
+    deadline = time.monotonic() + _PROCESS_CLEANUP_TIMEOUT_SECONDS
+    last_error: Exception | None = None
+    while True:
+        try:
+            if not _posix_group_has_live_tasks(group):
+                return
+        except (OSError, ValueError, IndexError) as error:
+            # Even ESRCH from a procfs read is only a transient observation
+            # failure, not evidence that killpg could no longer find the group.
+            last_error = error
+        else:
+            try:
+                # Include a descendant forked while the first signal was sent.
+                os.killpg(group, signal.SIGKILL)
+            except ProcessLookupError:
+                return
+            except OSError as error:
+                last_error = error
+        if time.monotonic() >= deadline:
+            raise ProcessContainmentError(
+                "process group remains live or unobservable after termination"
+            ) from last_error
+        time.sleep(0.01)
+
+
 def _finish_terminated_process(
     process: subprocess.Popen[bytes],
 ) -> tuple[bytes | None, bytes | None]:
     try:
         return process.communicate(timeout=_PROCESS_CLEANUP_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired as error:
-        process.kill()
-        for stream in (process.stdout, process.stderr):
-            if stream is not None:
-                stream.close()
         try:
+            process.kill()
+            for stream in (process.stdout, process.stderr):
+                if stream is not None:
+                    stream.close()
             process.wait(timeout=_PROCESS_CLEANUP_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired as wait_error:
-            raise SecurityError("timed-out process could not be reaped") from wait_error
-        raise SecurityError(
+            raise ProcessContainmentError("timed-out process could not be reaped") from wait_error
+        except OSError as cleanup_error:
+            raise ProcessContainmentError("terminated process cleanup failed") from cleanup_error
+        raise ProcessContainmentError(
             "process descendants retained output pipes after termination"
         ) from error
+    except OSError as error:
+        raise ProcessContainmentError("terminated process cleanup failed") from error
 
 
 def _run_windows_job(
@@ -452,15 +546,12 @@ def _run_windows_job(
     except subprocess.TimeoutExpired:
         raise
     except BaseException:
-        if process is not None and process.poll() is None:
-            process.kill()
-            try:
-                process.communicate(timeout=_PROCESS_CLEANUP_TIMEOUT_SECONDS)
-            except subprocess.TimeoutExpired:
-                for stream in (process.stdout, process.stderr):
-                    if stream is not None:
-                        stream.close()
-                process.wait(timeout=_PROCESS_CLEANUP_TIMEOUT_SECONDS)
+        try:
+            if process is not None and process.poll() is None:
+                process.kill()
+                _finish_terminated_process(process)
+        except OSError as error:
+            raise ProcessContainmentError("unable to terminate the Windows process job") from error
         if config_writer is not None and config_writer.is_alive():
             config_writer.join(timeout=_PROCESS_CLEANUP_TIMEOUT_SECONDS)
         raise

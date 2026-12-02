@@ -5,7 +5,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 
-from ..errors import SecurityError
+from ..errors import ProcessContainmentError, SecurityError
 from ..hashing import canonical_json_sha256
 
 
@@ -104,6 +104,7 @@ class ExecutionResourceBroker:
         self._available_gpus = set(capacity.gpu_devices)
         self._available_licenses = dict(capacity.license_tokens)
         self._condition = threading.Condition()
+        self._containment_error: ProcessContainmentError | None = None
 
     def _assert_fits(self, claim: ExecutionResourceClaim) -> None:
         if claim.cpu_cores > self.capacity.cpu_cores:
@@ -128,19 +129,36 @@ class ExecutionResourceBroker:
     def lease(self, claim: ExecutionResourceClaim) -> Iterator[None]:
         self._assert_fits(claim)
         with self._condition:
-            self._condition.wait_for(lambda: self._available(claim))
+            self._condition.wait_for(
+                lambda: self._containment_error is not None or self._available(claim)
+            )
+            if self._containment_error is not None:
+                raise ProcessContainmentError(
+                    "resource admission stopped after unconfirmed process cleanup"
+                ) from self._containment_error
             self._available_cpu -= claim.cpu_cores
             self._available_gpus.difference_update(claim.gpu_devices)
             for name, count in claim.license_tokens:
                 self._available_licenses[name] -= count
+        containment_error = None
         try:
             yield
+        except ProcessContainmentError as error:
+            containment_error = error
+            raise
         finally:
             with self._condition:
-                self._available_cpu += claim.cpu_cores
-                self._available_gpus.update(claim.gpu_devices)
-                for name, count in claim.license_tokens:
-                    self._available_licenses[name] = self._available_licenses.get(name, 0) + count
+                if containment_error is not None:
+                    # Keep uncertain resources reserved and reject every waiter
+                    # before any other command can acquire this broker's leases.
+                    self._containment_error = self._containment_error or containment_error
+                else:
+                    self._available_cpu += claim.cpu_cores
+                    self._available_gpus.update(claim.gpu_devices)
+                    for name, count in claim.license_tokens:
+                        self._available_licenses[name] = (
+                            self._available_licenses.get(name, 0) + count
+                        )
                 self._condition.notify_all()
 
 

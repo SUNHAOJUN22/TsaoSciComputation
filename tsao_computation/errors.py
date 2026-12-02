@@ -14,5 +14,9 @@ class SecurityError(TsaoError):
     pass
 
 
+class ProcessContainmentError(SecurityError):
+    """Process cleanup was not confirmed; its resource lease cannot be reused."""
+
+
 class ValidationError(TsaoError):
     pass

@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from tsao_computation.errors import SecurityError
+from tsao_computation.errors import ProcessContainmentError, SecurityError
 from tsao_computation.security import process as process_module
 
 
@@ -55,6 +55,8 @@ def test_posix_group_runner_decodes_success_with_text_newlines(
 ) -> None:
     fake = _FakeProcess([(b"a\r\nb\rc\n", b"")])
     monkeypatch.setattr(process_module.subprocess, "Popen", lambda *_a, **_k: fake)
+    monkeypatch.setattr(process_module, "_terminate_posix_group", lambda *_a: None)
+    monkeypatch.setattr(process_module, "_wait_for_posix_group_exit", lambda *_a: None)
 
     result = process_module._run_posix_group(
         ("fixture",), cwd=tmp_path, timeout=2.0, environment={}
@@ -79,6 +81,7 @@ def test_posix_group_timeout_preserves_bytes_and_kills_group(
         os, "killpg", lambda pid, sig: killed_groups.append((pid, sig)), raising=False
     )
     monkeypatch.setattr(signal, "SIGKILL", 9, raising=False)
+    monkeypatch.setattr(process_module, "_wait_for_posix_group_exit", lambda *_a: None)
 
     with pytest.raises(subprocess.TimeoutExpired) as captured:
         process_module._run_posix_group(("fixture",), cwd=tmp_path, timeout=0.5, environment={})
@@ -101,6 +104,7 @@ def test_posix_group_interrupt_cleans_up_before_propagating(
         return group_error
 
     monkeypatch.setattr(process_module, "_terminate_posix_group", terminate)
+    monkeypatch.setattr(process_module, "_wait_for_posix_group_exit", lambda *_a: None)
     if group_error is None:
         with pytest.raises(KeyboardInterrupt):
             process_module._run_posix_group(("fixture",), cwd=tmp_path, timeout=1.0, environment={})
@@ -353,6 +357,21 @@ def test_windows_runner_rejects_unexpected_bootstrap_exit_after_result(
 
     with pytest.raises(SecurityError, match="bootstrap exited unexpectedly"):
         _run_mock_windows_runner(monkeypatch, tmp_path, payload, fake_process=process)
+
+
+def test_windows_cleanup_error_cannot_be_classified_as_a_launch_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    process = _FakeProcess([subprocess.TimeoutExpired(("bootstrap",), 2.0)])
+
+    def fail_kill() -> None:
+        raise PermissionError("owned bootstrap termination denied")
+
+    monkeypatch.setattr(process, "kill", fail_kill)
+    monkeypatch.setattr(process, "poll", lambda: None)
+    with pytest.raises(ProcessContainmentError) as captured:
+        _run_mock_windows_runner(monkeypatch, tmp_path, b"", fake_process=process)
+    assert isinstance(captured.value.__cause__, PermissionError)
 
 
 @pytest.mark.parametrize("timed_out", [True, False])

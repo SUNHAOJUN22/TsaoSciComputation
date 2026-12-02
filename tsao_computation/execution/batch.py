@@ -71,7 +71,6 @@ def run_plan_batch(
         raise ValueError("max_workers must be positive")
     workers = min(workers, len(items))
 
-    broker: ExecutionResourceBroker | None = None
     claim_items: tuple[ExecutionResourceClaim, ...] = ()
     if resource_claims is not None or resource_capacity is not None:
         if resource_claims is None or resource_capacity is None:
@@ -83,13 +82,17 @@ def run_plan_batch(
         for plan, claim in zip(items, claim_items, strict=True):
             validate_resource_binding(plan.environment, claim)
             broker._assert_fits(claim)
+    else:
+        # Even an unannotated batch must stop admitting queued commands if an
+        # earlier process could not be contained. This internal worker limit
+        # does not assert an explicit CPU/GPU/license binding in the result.
+        broker = ExecutionResourceBroker(ExecutionResourceCapacity(cpu_cores=workers))
+    default_claim = ExecutionResourceClaim()
 
     def execute(index: int) -> ExecutionRecord:
         plan = items[index]
         authorization = auth_items[index]
-        if broker is None:
-            return run_plan(plan, authorization=authorization, timeout=timeout)
-        claim = claim_items[index]
+        claim = claim_items[index] if claim_items else default_claim
         with broker.lease(claim):
             return run_plan(plan, authorization=authorization, timeout=timeout)
 
