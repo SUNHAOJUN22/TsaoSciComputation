@@ -2971,6 +2971,11 @@
       "sha256": "eaa7838e5e2ed238d068db029801747e1ab89f774a85a42b42fa2013cc679e69"
     },
     {
+      "bytes": 10244,
+      "path": "tests/test_resource_containment_failure.py",
+      "sha256": "b157e1c7f08a43b13dd2b89858ef4b2125f6f95ddd1ec40d3994c2f5a792c501"
+    },
+    {
       "bytes": 1940,
       "path": "tests/test_scenario_examples.py",
       "sha256": "c584d5ddfccc76f7c085c9207fee9ceebaf83521d3a329d18b32c64331a27fd4"
