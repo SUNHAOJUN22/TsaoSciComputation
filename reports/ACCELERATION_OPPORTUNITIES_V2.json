@@ -8,18 +8,18 @@
   "file_scope_counts": {
     "benchmark": 9,
     "production": 70,
-    "test": 96,
+    "test": 97,
     "tooling": 39
   },
   "language_files": {
     "c": 1,
     "cpp": 2,
-    "python": 211
+    "python": 212
   },
   "language_lines": {
     "c": 70,
     "cpp": 197,
-    "python": 31670
+    "python": 31747
   },
   "opportunities": [
     {
@@ -277,10 +277,10 @@
   "opportunity_count": 7,
   "parse_failures": [],
   "python_files_analyzed": 68,
-  "python_files_excluded": 143,
+  "python_files_excluded": 144,
   "root": ".",
   "scope": "production",
-  "source_files": 214,
-  "source_lines": 31937,
-  "source_tree_sha256": "e78a724a375edb24ec3816f190129562a9debd51184747ba9fab57255a0efc9a"
+  "source_files": 215,
+  "source_lines": 32014,
+  "source_tree_sha256": "c55a0e8d375d5fb5e420f1d966bb910d0508e46f5719408d4ba065a69e7cfdfb"
 }

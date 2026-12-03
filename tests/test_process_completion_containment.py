@@ -305,26 +305,36 @@ def _native_completion_probe(root: Path, returncode: int, child_mode: str) -> No
         "from pathlib import Path; import os,signal,time; "
         "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
     )
+    # File creation alone is not a readiness barrier: a reader can observe the
+    # empty file between open() and write(). Publish complete PID bytes at once.
+    publish_pid = (
+        "Path('child.pid.tmp').write_text(str(os.getpid())); "
+        "Path('child.pid.tmp').replace('child.pid'); "
+    )
     if child_mode == "thread":
         child_program += (
             "import ctypes,threading; "
             "threading.Thread(target=lambda: time.sleep(30),daemon=True).start(); "
-            "Path('child.pid').write_text(str(os.getpid())); ctypes.CDLL(None).pthread_exit(None)"
+            + publish_pid
+            + "ctypes.CDLL(None).pthread_exit(None)"
         )
     else:
-        child_program += "Path('child.pid').write_text(str(os.getpid())); time.sleep(30)"
+        child_program += publish_pid + "time.sleep(30)"
     leader_program = (
         "import subprocess,sys,time; from pathlib import Path; "
         f"subprocess.Popen([sys.executable,'-c',{child_program!r}], "
         "stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); "
         "deadline=time.monotonic()+5\n"
-        "while not Path('child.pid').exists():\n"
+        "child_pid=''\n"
+        "while not child_pid.isdecimal() or int(child_pid)<=0:\n"
+        " try: child_pid=Path('child.pid').read_text()\n"
+        " except FileNotFoundError: child_pid=''\n"
+        " if child_pid.isdecimal() and int(child_pid)>0: break\n"
         " if time.monotonic()>deadline: raise RuntimeError('child startup timed out')\n"
         " time.sleep(.001)\n"
     )
     if child_mode == "thread":
         leader_program += (
-            "child_pid=Path('child.pid').read_text()\n"
             "while Path('/proc/'+child_pid+'/stat').read_bytes().rsplit(b')',1)[1].split()[0]!=b'Z':\n"
             " if time.monotonic()>deadline: raise RuntimeError('leader did not exit')\n"
             " time.sleep(.001)\n"

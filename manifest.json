@@ -1843,7 +1843,7 @@
     {
       "bytes": 152,
       "path": "evidence/quality-check.json",
-      "sha256": "fa4ea6b19b73dddea90ab5cd7030be3b274f2a78920b68da55dc04cdd291f713"
+      "sha256": "f399d9b02c1723e1842213f7c83bc24ed652f95cce2de6c7546a02bb9119b278"
     },
     {
       "bytes": 3174,
@@ -1853,7 +1853,7 @@
     {
       "bytes": 72,
       "path": "evidence/security-scan.json",
-      "sha256": "155be27578705ef336998a90e6df025abb708bc946341e46d51e27bca52953a7"
+      "sha256": "5a1ffa2ad32babe2c4b99c8591192990de8c305e7c70f57029e61c4470f79272"
     },
     {
       "bytes": 1097,
@@ -2046,19 +2046,19 @@
       "sha256": "06c63ceb866c0853965bdc1154473e756f0a7a95de14419fe854ce981da0c9ac"
     },
     {
-      "bytes": 69047,
+      "bytes": 70551,
       "path": "reports/ACCELERATION_OPPORTUNITIES_FULL_TREE_V4.json",
-      "sha256": "6b3a73e35d7203587aa84490105708fbeab9b439c193cc8a01c403a3c99e575c"
+      "sha256": "dc24c3d83a83223c0d7125185087b814818a89c5c8d6c89565c890d0bce33abf"
     },
     {
       "bytes": 10929,
       "path": "reports/ACCELERATION_OPPORTUNITIES_PRODUCTION_V4.json",
-      "sha256": "a74964429e0742a69880545696d8b928111b6bfb2229f38195a373ef9f0fc2ea"
+      "sha256": "c174e142c66edc45405dccf8800e2d138b8ba6568b81104e6252aff92a409dc9"
     },
     {
       "bytes": 10929,
       "path": "reports/ACCELERATION_OPPORTUNITIES_V2.json",
-      "sha256": "a74964429e0742a69880545696d8b928111b6bfb2229f38195a373ef9f0fc2ea"
+      "sha256": "c174e142c66edc45405dccf8800e2d138b8ba6568b81104e6252aff92a409dc9"
     },
     {
       "bytes": 1196,
@@ -2911,9 +2911,14 @@
       "sha256": "806eb282c847425c5bdab558a3f9305a1027e3d15c0ee2bf297e5f2e2b997a5f"
     },
     {
-      "bytes": 15223,
+      "bytes": 15634,
       "path": "tests/test_process_completion_containment.py",
-      "sha256": "15341adaadd3991616e8e793bc388af7532ad9b435477bb702d92bdc88e8f07b"
+      "sha256": "c9f0d2266b0e48d4cc163e8a70f0a7677a4740bfcb50d5e65835eae1f05997c4"
+    },
+    {
+      "bytes": 2626,
+      "path": "tests/test_process_fixture_readiness.py",
+      "sha256": "7e77195dc51751f82a8a626839d0f55958034da9239fd1ae5da2c2a933d941de"
     },
     {
       "bytes": 21741,

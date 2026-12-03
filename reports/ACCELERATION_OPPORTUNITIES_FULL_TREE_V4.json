@@ -1,6 +1,6 @@
 {
   "category_counts": {
-    "external-solver-dispatch": 23,
+    "external-solver-dispatch": 24,
     "filesystem-scan": 17,
     "numeric-python-loop": 8
   },
@@ -8,18 +8,18 @@
   "file_scope_counts": {
     "benchmark": 9,
     "production": 70,
-    "test": 96,
+    "test": 97,
     "tooling": 39
   },
   "language_files": {
     "c": 1,
     "cpp": 2,
-    "python": 211
+    "python": 212
   },
   "language_lines": {
     "c": 70,
     "cpp": 197,
-    "python": 31670
+    "python": 31747
   },
   "opportunities": [
     {
@@ -804,7 +804,7 @@
         "oversubscription",
         "unsupported solver backend"
       ],
-      "candidate_id": "4effcdf111a12682dba9297782f1cf7703623c6cc718537b504db887425e859e",
+      "candidate_id": "77e914083bb04902d499413b0819ec71b2b99cc711b463640725a30ab545987f",
       "category": "external-solver-dispatch",
       "claim_boundary": "Static source evidence only. A candidate does not establish that code is a material hotspot, that an accelerator is available, or that performance, numerical equivalence, convergence, physical validity, applicability, energy use, or deployment safety will improve.",
       "confidence": "high",
@@ -825,7 +825,7 @@
       "path": "tests/test_process_completion_containment.py",
       "runtime_status": "unprofiled",
       "score": 68,
-      "source_sha256": "15341adaadd3991616e8e793bc388af7532ad9b435477bb702d92bdc88e8f07b",
+      "source_sha256": "c9f0d2266b0e48d4cc163e8a70f0a7677a4740bfcb50d5e65835eae1f05997c4",
       "symbol": "test_exited_leader_cannot_leave_live_descendant_across_resource_leases"
     },
     {
@@ -842,7 +842,7 @@
         "oversubscription",
         "unsupported solver backend"
       ],
-      "candidate_id": "95c03adffbef30b8b6d5cd40ae0ce410f5c7a4372ff51beef3224940ab7d8844",
+      "candidate_id": "1baa9a82f66181b5cac4c136aa9856e73792264dd99038127d965a3f5c6b8567",
       "category": "external-solver-dispatch",
       "claim_boundary": "Static source evidence only. A candidate does not establish that code is a material hotspot, that an accelerator is available, or that performance, numerical equivalence, convergence, physical validity, applicability, energy use, or deployment safety will improve.",
       "confidence": "high",
@@ -863,8 +863,46 @@
       "path": "tests/test_process_completion_containment.py",
       "runtime_status": "unprofiled",
       "score": 68,
-      "source_sha256": "15341adaadd3991616e8e793bc388af7532ad9b435477bb702d92bdc88e8f07b",
+      "source_sha256": "c9f0d2266b0e48d4cc163e8a70f0a7677a4740bfcb50d5e65835eae1f05997c4",
       "symbol": "test_timeout_also_confirms_descendant_exit_before_resource_release"
+    },
+    {
+      "backend_candidates": [
+        "cpu",
+        "openmp",
+        "mpi",
+        "cuda",
+        "hip",
+        "sycl"
+      ],
+      "blockers": [
+        "license or scheduler limits",
+        "oversubscription",
+        "unsupported solver backend"
+      ],
+      "candidate_id": "921fda9c9754d81c0e79332a6844ecaa5d28cbff8cfe42969f844fb2a7f0bdbd",
+      "category": "external-solver-dispatch",
+      "claim_boundary": "Static source evidence only. A candidate does not establish that code is a material hotspot, that an accelerator is available, or that performance, numerical equivalence, convergence, physical validity, applicability, energy use, or deployment safety will improve.",
+      "confidence": "high",
+      "current_pattern": "external command or solver dispatch",
+      "decision": "diagnostic-only",
+      "evidence_requirements": [
+        "solver build features",
+        "command provenance",
+        "same-input end-to-end timing"
+      ],
+      "file_scope": "test",
+      "first_action": "batch independent cases and prefer the solver's native MPI/GPU backend before custom kernels",
+      "library_candidates": [
+        "mpi",
+        "nccl"
+      ],
+      "line": 21,
+      "path": "tests/test_process_fixture_readiness.py",
+      "runtime_status": "unprofiled",
+      "score": 68,
+      "source_sha256": "7e77195dc51751f82a8a626839d0f55958034da9239fd1ae5da2c2a933d941de",
+      "symbol": "test_native_fixture_waits_for_complete_pid_before_inspecting_procfs"
     },
     {
       "backend_candidates": [
@@ -1719,13 +1757,13 @@
       "symbol": "test_workflows_pin_actions_and_avoid_privileged_untrusted_triggers"
     }
   ],
-  "opportunity_count": 48,
+  "opportunity_count": 49,
   "parse_failures": [],
-  "python_files_analyzed": 211,
+  "python_files_analyzed": 212,
   "python_files_excluded": 0,
   "root": ".",
   "scope": "full-tree",
-  "source_files": 214,
-  "source_lines": 31937,
-  "source_tree_sha256": "e78a724a375edb24ec3816f190129562a9debd51184747ba9fab57255a0efc9a"
+  "source_files": 215,
+  "source_lines": 32014,
+  "source_tree_sha256": "c55a0e8d375d5fb5e420f1d966bb910d0508e46f5719408d4ba065a69e7cfdfb"
 }
