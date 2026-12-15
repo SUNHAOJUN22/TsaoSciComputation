@@ -265,3 +265,31 @@ def test_private_probe_requires_isolation_and_emits_request_bound_metadata(
         "requested": ["sys", "not_installed"],
         "missing": ["not_installed"],
     }
+
+
+@pytest.mark.parametrize("schema", ["venv", "posix_prefix"])
+def test_linux_isolation_finds_venv_packages_when_site_lists_only_dist_packages(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, schema: str
+) -> None:
+    prefix = tmp_path / "selected"
+    (prefix / "bin").mkdir(parents=True)
+    (prefix / "pyvenv.cfg").write_text("include-system-site-packages = false\n", encoding="utf-8")
+    site_dir = prefix / "lib" / "python3" / "site-packages"
+    site_dir.mkdir(parents=True)
+    (site_dir / "selected_dependency.py").write_text("raise RuntimeError\n", encoding="utf-8")
+    dist_dir = prefix / "lib" / "python3" / "dist-packages"
+
+    def layout(*, scheme: str, vars: dict[str, str]) -> dict[str, str]:
+        assert scheme == schema
+        assert vars == {"base": str(prefix), "platbase": str(prefix)}
+        return {"purelib": str(site_dir), "platlib": str(site_dir)}
+
+    monkeypatch.setattr(metadata_probe.sys, "platform", "linux")
+    monkeypatch.setattr(metadata_probe.sys, "executable", str(prefix / "bin" / "python"))
+    monkeypatch.setattr(metadata_probe.sys, "path", ["/stdlib"])
+    monkeypatch.setattr(metadata_probe.site, "getsitepackages", lambda _: [str(dist_dir)])
+    monkeypatch.setattr(metadata_probe.sysconfig, "get_scheme_names", lambda: (schema,))
+    monkeypatch.setattr(metadata_probe.sysconfig, "get_paths", layout)
+    paths = metadata_probe._installed_search_paths()
+    assert paths == ("/stdlib", str(site_dir), str(dist_dir))
+    assert metadata_probe._module_available("selected_dependency", paths)

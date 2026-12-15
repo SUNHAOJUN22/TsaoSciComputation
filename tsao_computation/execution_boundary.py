@@ -41,6 +41,19 @@ def _utc(value: datetime, *, field: str) -> datetime:
     return value.astimezone(timezone.utc)
 
 
+def _required_text(value: object, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} is required and must be a non-empty string")
+    return value
+
+
+def _sha256_text(value: object, field: str) -> str:
+    text = _required_text(value, field).lower()
+    if len(text) != 64 or any(char not in "0123456789abcdef" for char in text):
+        raise ValueError(f"{field} must be SHA-256 hex")
+    return text
+
+
 def _canonical(payload: Mapping[str, object]) -> bytes:
     return canonical_json_bytes(dict(payload), ensure_ascii=False)
 
@@ -85,21 +98,18 @@ class ExternalExecutionCapability:
     signature: str
 
     def __post_init__(self) -> None:
-        if not self.capability_id.strip() or not self.executor_id.strip():
-            raise ValueError("capability_id and executor_id are required")
-        if len(self.command_digest) != 64 or any(
-            char not in "0123456789abcdef" for char in self.command_digest.casefold()
-        ):
-            raise ValueError("command_digest must be SHA-256 hex")
+        _required_text(self.capability_id, "capability_id")
+        _required_text(self.executor_id, "executor_id")
+        command_digest = _sha256_text(self.command_digest, "command_digest")
         not_before = _utc(self.not_before, field="not_before")
         expires_at = _utc(self.expires_at, field="expires_at")
         if expires_at <= not_before:
             raise ValueError("expires_at must be after not_before")
-        if not self.signature_scheme.strip() or not self.signature.strip():
-            raise ValueError("detached signature metadata is required")
+        _required_text(self.signature_scheme, "signature_scheme")
+        _required_text(self.signature, "signature")
         object.__setattr__(self, "not_before", not_before)
         object.__setattr__(self, "expires_at", expires_at)
-        object.__setattr__(self, "command_digest", self.command_digest.casefold())
+        object.__setattr__(self, "command_digest", command_digest)
 
     def canonical_bytes(self) -> bytes:
         return _canonical(
@@ -125,7 +135,7 @@ class ExternalExecutionCapability:
         current = _utc(now or datetime.now(timezone.utc), field="now")
         if current < self.not_before or current >= self.expires_at:
             return False
-        if command_digest.casefold() != self.command_digest:
+        if not isinstance(command_digest, str) or command_digest.lower() != self.command_digest:
             return False
         try:
             return (
@@ -168,10 +178,7 @@ class SignedExecutionReceipt:
             "stderr_digest",
             "artifact_manifest_digest",
         ):
-            value = str(getattr(self, field)).casefold()
-            if len(value) != 64 or any(char not in "0123456789abcdef" for char in value):
-                raise ValueError(f"{field} must be SHA-256 hex")
-            object.__setattr__(self, field, value)
+            object.__setattr__(self, field, _sha256_text(getattr(self, field), field))
         for field in (
             "request_id",
             "capability_id",
@@ -179,8 +186,7 @@ class SignedExecutionReceipt:
             "signature_scheme",
             "signature",
         ):
-            if not str(getattr(self, field)).strip():
-                raise ValueError(f"{field} is required")
+            _required_text(getattr(self, field), field)
         object.__setattr__(self, "started_at", started)
         object.__setattr__(self, "ended_at", ended)
 

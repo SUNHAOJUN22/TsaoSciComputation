@@ -139,3 +139,53 @@ def test_public_signature_hooks_fail_closed_when_verification_raises() -> None:
     assert acceptance_is_verified(payload, verifier=verifier) is False
     with pytest.raises(PermissionError):
         require_verified_acceptance(payload, verifier=verifier)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("reviewer_id", None),
+        ("reviewer_id", 42),
+        ("signature", False),
+        ("signature_scheme", []),
+        ("evidence_digest", int("1" * 64)),
+        ("evidence_digest", "ﬀ" * 32),
+        ("reviewed_at", "0001-01-01T00:00:00+01:00"),
+    ],
+)
+def test_invalid_envelope_fields_cannot_reach_verifier(field: str, value: object) -> None:
+    payload = _signature_payload()
+    payload[field] = value
+
+    def verifier(*_: object) -> bool:
+        pytest.fail("malformed acceptance reached the external verifier")
+
+    assert not acceptance_is_verified(payload, verifier=verifier)
+    with pytest.raises(PermissionError):
+        require_verified_acceptance(payload, verifier=verifier)
+
+
+def test_required_acceptance_returns_the_exact_envelope_verified() -> None:
+    payload = _signature_payload()
+    original = AcceptanceEnvelope.from_mapping(payload)
+
+    def verifier(message: bytes, signature: str, reviewer: str) -> bool:
+        payload.update(decision="REJECTED", evidence_digest="b" * 64)
+        return (
+            message == original.canonical_bytes()
+            and signature == original.signature
+            and reviewer == original.reviewer_id
+        )
+
+    assert require_verified_acceptance(payload, verifier=verifier) == original
+
+
+@pytest.mark.parametrize(
+    "timestamp",
+    ["2026-10-22T06:00:00Z", datetime(2026, 10, 22, 6, tzinfo=timezone.utc)],
+)
+def test_equivalent_utc_timestamps_preserve_signed_bytes(timestamp: object) -> None:
+    payload = _signature_payload()
+    expected = AcceptanceEnvelope.from_mapping(payload)
+    payload["reviewed_at"] = timestamp
+    assert require_verified_acceptance(payload, verifier=lambda *_: True) == expected

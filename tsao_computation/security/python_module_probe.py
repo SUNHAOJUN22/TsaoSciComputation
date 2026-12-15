@@ -6,6 +6,7 @@ import importlib.machinery
 import json
 import site
 import sys
+import sysconfig
 from pathlib import Path
 
 
@@ -19,6 +20,7 @@ def _installed_search_paths() -> tuple[str, ...]:
 
     executable_directory = Path(sys.executable).absolute().parent
     prefixes = [sys.prefix, sys.exec_prefix]
+    environment_paths: list[str] = []
     for directory in (executable_directory, executable_directory.parent):
         configuration = directory / "pyvenv.cfg"
         if not configuration.is_file():
@@ -29,13 +31,27 @@ def _installed_search_paths() -> tuple[str, ...]:
             if separator:
                 entries[key.strip().casefold()] = value.strip().casefold()
         prefixes = [str(directory)]
+        if sys.platform.startswith("linux") and not any(
+            Path(path).name == "site-packages" for path in site.getsitepackages(prefixes)
+        ):
+            # Debian's site.getsitepackages() checks sys.prefix against the
+            # base prefix. With -S they can match even in a venv, leaving
+            # only dist-packages. Resolve the venv scheme from data without
+            # running site.main(), .pth files or startup hooks.
+            scheme = "venv" if "venv" in sysconfig.get_scheme_names() else "posix_prefix"
+            layout = sysconfig.get_paths(
+                scheme=scheme, vars={"base": str(directory), "platbase": str(directory)}
+            )
+            environment_paths.extend((layout["platlib"], layout["purelib"]))
         if entries.get("include-system-site-packages") == "true":
             prefixes.extend((sys.base_prefix, sys.base_exec_prefix))
         break
     # site is imported with -S, so getsitepackages only computes directory names:
     # it does not add paths, execute .pth lines, or import sitecustomize.
     paths = [path for path in sys.path if path]
-    paths.extend(site.getsitepackages(prefixes))
+    declared = site.getsitepackages(prefixes)
+    paths.extend(path for path in environment_paths if path not in declared)
+    paths.extend(declared)
     return tuple(dict.fromkeys(paths))
 
 

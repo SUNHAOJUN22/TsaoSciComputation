@@ -43,7 +43,7 @@ python -m tsao_computation plan-acceleration gromacs --solver-evidence .tsao-com
 
 这些命令检查可用性并进行有边界的版本探测。`version-probed-unqualified` 与 `evidence-bound-unqualified` 仍需要数值资格验证。缺失可执行文件、证据不完整或协议未实现时，系统保留明确的待证状态。
 
-Python 模块发现使用隔离的 `-I -S` 子进程，不导入父包，不执行 `sitecustomize`，不处理 `.pth` 启动钩子。只有使用同一调用解释器的适配器才可以合并探测；不同虚拟环境入口分别检查，合并探测没有跨调用的可用性缓存。对应[模块隔离测试](../tests/test_module_probe_isolation.py)、[合并探测测试](../tests/test_grouped_adapter_probe.py)及[解释器执行测试](../tests/test_python_environment_execution.py)。
+Python 模块发现使用隔离的 `-I -S` 子进程，不导入父包，不执行 `sitecustomize`，不处理 `.pth` 启动钩子。在 Linux 上，探测程序根据所选虚拟环境的安装方案查找纯 Python 包和平台专用包，覆盖 Debian 解释器在 `-S` 模式下遗漏虚拟环境目录的情形。只有使用同一调用解释器的适配器才可以合并探测；不同虚拟环境入口分别检查，合并探测没有跨调用的可用性缓存。对应[模块隔离测试](../tests/test_module_probe_isolation.py)、[合并探测测试](../tests/test_grouped_adapter_probe.py)及[解释器执行测试](../tests/test_python_environment_execution.py)。
 
 ## 已实现数学合同
 
@@ -70,6 +70,8 @@ $$
 例如 `degC` 使用 $o_s=273.15$；`degF` 使用 $o_s=459.67$、$a_s=5$、$d_s=9$。温差使用 `delta_` 单位且偏移为零。绝对温度与温差不能互转；不确定度只缩放，不能加上绝对温度的偏移。
 
 [`ScientificQuantity.convert`](../tsao_computation/scientific_quantity.py)采用完全指定的 **50 位有效十进制数字、ROUND_HALF_EVEN 舍入上下文**，不继承调用方的精度、舍入方式、指数限制或异常设置。绝对温度准入使用精确的零开尔文边界，要求 $T>0\,\mathrm K$。支持的非零十进制指数范围为 $[-308,308]$。换算仍可能在 50 位处舍入，结果越界或违反物理边界时仍会失败；它不是任意精度符号运算。
+
+换算时先合并源单位和目标单位的温度偏移量，保留精确分子，只在最后一步除法时舍入。例如，6 °F 的温差及相同大小的不确定度换算为开尔文后均为 10/3 K，二者精度一致。若沿用早期数据，请重新计算受影响的派生物理量及其摘要。
 
 布尔值、未知单位、不相容量纲、负不确定度，以及与注册表矛盾的自定义换算因子都会被拒绝。换算结果记录 `basis="DERIVED"` 和原始物理量摘要。摘要识别规范化记录的具体表示，不保证所有不同格式或不同单位的等价物理量拥有同一摘要。回归测试：[Decimal 上下文隔离](../tests/test_decimal_context_isolation.py)。
 
@@ -172,7 +174,7 @@ $$
 
 $C$：已完成；$P$：已解析；$V$：已收敛；$F$：已做物理验证；$U$：已量化不确定度；$D$：已确认适用域；$E$：已绑定证据。$H$ 是有效的工件 SHA-256，$A_{\mathrm{verified}}$ 是至少一份有效且在时间窗口内、角色和用途符合要求的外部证明。这些标记是声明的证据输入，不是自动判断科学真假的算法。
 
-内置门禁使用记录**外部**提供的可信密钥验证 HMAC-SHA256 证明，要求用途 `scientific-result-acceptance`、角色 `independent-domain-reviewer`，并要求申请人与审批人身份不同。C5 额外要求决策范围、安全审查和独立复现的签名证据；重复的合格 nonce 不能跨不同治理用途计数。实现不是持久化的跨请求重放数据库、机构身份服务或密钥撤销服务，需要这些能力的部署必须另行提供。独立的公开 `acceptance_is_verified` API 把签名验证交给调用方验证器，且只接受字面布尔值 `True`。
+内置门禁使用记录**外部**提供的可信密钥验证 HMAC-SHA256 证明，要求用途 `scientific-result-acceptance`、角色 `independent-domain-reviewer`，并要求申请人与审批人身份不同。C5 额外要求决策范围、安全审查和独立复现的签名证据；重复的合格 nonce 不能跨不同治理用途计数。实现不是持久化的跨请求重放数据库、机构身份服务或密钥撤销服务，需要这些能力的部署必须另行提供。独立的公开 `acceptance_is_verified` API 把签名验证交给调用方验证器，且只接受字面布尔值 `True`。即使回调修改输入记录，`require_verified_acceptance` 返回的仍是验签时的不可变快照。身份标识和分离式签名须为非空字符串，SHA-256 摘要须由 64 个 ASCII 十六进制字符组成。
 
 ### 4.9 本地溯源具有明确存储上限
 
@@ -201,7 +203,7 @@ $$
 
 ## 参考夹具
 
-[`BENCHMARKS` 元组](../tsao_computation/validation/scientific_benchmarks.py) 执行以下八项确定性算例。下表是代码固定参考输入，不是测量值。浮点夹具本身不携带单位元数据；解释有量纲公式时必须使用一致单位基准。
+[`BENCHMARKS` 元组](../tsao_computation/validation/scientific_benchmarks.py) 执行以下八项确定性算例。下表是代码固定参考输入，不是测量值。基准检查拒绝布尔值、数字文本、非有限数以及转换为浮点数时下溢为零的非零输入。浮点夹具本身不携带单位元数据；解释有量纲公式时必须使用一致单位基准。
 
 | 函数 | 固定输入 / 离散化 | 比较量 | 容差规则 |
 |---|---|---|---|

@@ -49,6 +49,24 @@ def _decimal(value: object, *, field: str) -> Decimal:
     return result
 
 
+def _rescale(
+    value: Decimal, numerator: Decimal, denominator: Decimal, shift: Decimal = Decimal(0)
+) -> Decimal:
+    """Round (value * numerator + shift) / denominator only at the final division."""
+    if not value and shift:
+        return shift / denominator
+    with localcontext() as work:
+        # The product needs at most the sum of the coefficient lengths. Align
+        # the exact addends through their least significant digit, plus a carry.
+        work.prec = len(value.as_tuple().digits) + len(numerator.as_tuple().digits)
+        scaled = value * numerator
+        if shift:
+            lowest = min(int(scaled.as_tuple().exponent), int(shift.as_tuple().exponent))
+            work.prec = max(scaled.adjusted(), shift.adjusted()) - lowest + 2
+            scaled += shift
+    return scaled / denominator
+
+
 @dataclass(frozen=True, slots=True)
 class ScientificQuantity:
     value: Decimal
@@ -156,16 +174,23 @@ class ScientificQuantity:
         # Decimal arithmetic must not inherit a caller's rounding, exponent
         # limits or traps: they would change both scientific values and digests.
         with localcontext(_CONVERSION_CONTEXT):
-            scale = (source.scale * target.divisor) / (source.divisor * target.scale)
+            numerator = source.scale * target.divisor
+            denominator = source.divisor * target.scale
             if factor is not None:
                 requested_scale = _decimal(factor, field="factor")
                 if requested_scale <= 0:
                     raise ValueError("conversion factor must be positive")
-                if requested_scale != scale:
+                if requested_scale != numerator / denominator:
                     raise ValueError("conversion factor contradicts the controlled unit registry")
-            canonical_value = (self.value + source.offset) * source.scale / source.divisor
-            converted_value = canonical_value * target.divisor / target.scale - target.offset
-            converted_uncertainty = None if self.uncertainty is None else self.uncertainty * scale
+            # Combine registry offsets before touching the observation. Rounding
+            # a Kelvin intermediate can erase tiny differences around 0 degC.
+            shift = source.offset * numerator - target.offset * denominator
+            converted_value = _rescale(self.value, numerator, denominator, shift)
+            converted_uncertainty = (
+                None
+                if self.uncertainty is None
+                else _rescale(self.uncertainty, numerator, denominator)
+            )
         return ScientificQuantity(
             value=converted_value,
             unit=unit,
@@ -213,16 +238,29 @@ class AcceptanceEnvelope:
     def from_mapping(cls, payload: Mapping[str, object]) -> AcceptanceEnvelope:
         if payload.get("accepted") is True and not payload.get("signature"):
             raise ValueError("accepted boolean is not acceptance evidence")
-        reviewed_at = datetime.fromisoformat(str(payload["reviewed_at"]))
+
+        def text(field: str) -> str:
+            value = payload[field]
+            if not isinstance(value, str):
+                raise ValueError(f"{field} must be a string")
+            return value
+
+        timestamp = payload["reviewed_at"]
+        if isinstance(timestamp, datetime):
+            reviewed_at = timestamp
+        else:
+            iso = text("reviewed_at")
+            # Python 3.10 requires an explicit UTC offset in place of Z.
+            reviewed_at = datetime.fromisoformat(iso[:-1] + "+00:00" if iso.endswith("Z") else iso)
         if reviewed_at.tzinfo is None or reviewed_at.utcoffset() is None:
             raise ValueError("reviewed_at must be timezone-aware")
         envelope = cls(
-            decision=str(payload["decision"]),  # type: ignore[arg-type]
-            reviewer_id=str(payload["reviewer_id"]).strip(),
+            decision=text("decision"),  # type: ignore[arg-type]
+            reviewer_id=text("reviewer_id").strip(),
             reviewed_at=reviewed_at.astimezone(timezone.utc),
-            evidence_digest=str(payload["evidence_digest"]).casefold(),
-            signature=str(payload["signature"]).strip(),
-            signature_scheme=str(payload["signature_scheme"]).strip(),
+            evidence_digest=text("evidence_digest").lower(),
+            signature=text("signature").strip(),
+            signature_scheme=text("signature_scheme").strip(),
         )
         if envelope.decision not in {"ACCEPTED", "REJECTED"}:
             raise ValueError("decision must be ACCEPTED or REJECTED")
@@ -250,32 +288,32 @@ class AcceptanceEnvelope:
         ).encode("utf-8")
 
 
+def _verified_acceptance(
+    payload: Mapping[str, object], verifier: AcceptanceVerifier | None
+) -> AcceptanceEnvelope | None:
+    if verifier is None or not isinstance(payload, Mapping):
+        return None
+    try:
+        envelope = AcceptanceEnvelope.from_mapping(payload)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if envelope.decision != "ACCEPTED":
+        return None
+    try:
+        decision = verifier(envelope.canonical_bytes(), envelope.signature, envelope.reviewer_id)
+    except Exception:
+        return None
+    # Return exactly the immutable snapshot supplied to the verifier. The
+    # calling code can mutate the original mapping while verification runs.
+    return envelope if decision is True else None
+
+
 def acceptance_is_verified(
     payload: Mapping[str, object],
     *,
     verifier: AcceptanceVerifier | None = None,
 ) -> bool:
-    if verifier is None:
-        return False
-    try:
-        envelope = AcceptanceEnvelope.from_mapping(payload)
-    except (KeyError, TypeError, ValueError):
-        return False
-    if envelope.decision != "ACCEPTED":
-        return False
-    try:
-        # A verifier's result is a strict decision, not a truthiness protocol.
-        # In particular, "false", status objects and numeric codes cannot approve.
-        return (
-            verifier(
-                envelope.canonical_bytes(),
-                envelope.signature,
-                envelope.reviewer_id,
-            )
-            is True
-        )
-    except Exception:
-        return False
+    return _verified_acceptance(payload, verifier) is not None
 
 
 def require_verified_acceptance(
@@ -283,6 +321,7 @@ def require_verified_acceptance(
     *,
     verifier: AcceptanceVerifier | None = None,
 ) -> AcceptanceEnvelope:
-    if not acceptance_is_verified(payload, verifier=verifier):
+    envelope = _verified_acceptance(payload, verifier)
+    if envelope is None:
         raise PermissionError("cryptographically verified human acceptance is required")
-    return AcceptanceEnvelope.from_mapping(payload)
+    return envelope

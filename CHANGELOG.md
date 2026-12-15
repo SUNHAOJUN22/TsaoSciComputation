@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Resolve Linux virtual-environment module directories under isolated Debian Python without running startup hooks or importing adapter packages.
+
+- Preserve small temperature differences through affine unit conversions and round uncertainty once at the final division. Reject boolean, overflowing and underflowing benchmark inputs before comparing errors.
+- Return the exact signed acceptance envelope checked by the external verifier. Require text identities and signatures, and ASCII hexadecimal digests for acceptance, execution capabilities and receipts.
+
 - Isolate quantity conversion from ambient Decimal precision, rounding, exponent limits and traps; compare absolute-temperature boundaries exactly so a caller's context cannot admit temperatures below zero kelvin or change conversion evidence digests.
 - Make all twelve generated scenario contracts usable by the real orchestration planner: store registered method identifiers in `methods`, preserve study-specific descriptions in `model_object.method_details`, and exercise every strict CLI planning path without external execution.
 - Rewrite both root READMEs around implemented interfaces, numerical assumptions, executable examples and diagnostic strategies; move the twelve former English landing figures into the retained 43-asset technical atlas and require a self-contained, accessible hero in the correct language for each README.

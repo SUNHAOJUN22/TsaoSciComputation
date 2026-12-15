@@ -19,7 +19,7 @@
   "language_lines": {
     "c": 70,
     "cpp": 197,
-    "python": 31747
+    "python": 32001
   },
   "opportunities": [
     {
@@ -35,7 +35,7 @@
         "insufficient arithmetic intensity",
         "precision drift"
       ],
-      "candidate_id": "a7e09888c0bbbcd290ebb7faeb0cee58883214e23537bbbdbf24303d7ea72969",
+      "candidate_id": "408b33b38749e3a854b32aadc65189465f269ba319b08b44a803a125fbfaffcd",
       "category": "numeric-python-loop",
       "claim_boundary": "Static source evidence only. A candidate does not establish that code is a material hotspot, that an accelerator is available, or that performance, numerical equivalence, convergence, physical validity, applicability, energy use, or deployment safety will improve.",
       "confidence": "medium",
@@ -54,11 +54,11 @@
         "warp",
         "cupy"
       ],
-      "line": 146,
+      "line": 152,
       "path": "tsao_computation/validation/scientific_benchmarks.py",
       "runtime_status": "unprofiled",
       "score": 77,
-      "source_sha256": "dd3cc620d651a2dfb0e0a2143c21ef934b0188d23194fb6fdc3dd6d5afbfed1f",
+      "source_sha256": "c4c0bf79a19ee2388c9e4f4d089cbac42212515108e177d8e96c05ed11d50e84",
       "symbol": "pfr_first_order"
     },
     {
@@ -191,7 +191,7 @@
         "insufficient arithmetic intensity",
         "precision drift"
       ],
-      "candidate_id": "c4659df222245e44ec9fe1e5855bd938a20a61ddbc134a23cdb87ce98c8fff1e",
+      "candidate_id": "06b219c26e7567d0b0e97c0b44fc82603a5766072942bc72191d1e96c4b7118b",
       "category": "numeric-python-loop",
       "claim_boundary": "Static source evidence only. A candidate does not establish that code is a material hotspot, that an accelerator is available, or that performance, numerical equivalence, convergence, physical validity, applicability, energy use, or deployment safety will improve.",
       "confidence": "medium",
@@ -210,11 +210,11 @@
         "warp",
         "cupy"
       ],
-      "line": 168,
+      "line": 174,
       "path": "tsao_computation/validation/scientific_benchmarks.py",
       "runtime_status": "unprofiled",
       "score": 74,
-      "source_sha256": "dd3cc620d651a2dfb0e0a2143c21ef934b0188d23194fb6fdc3dd6d5afbfed1f",
+      "source_sha256": "c4c0bf79a19ee2388c9e4f4d089cbac42212515108e177d8e96c05ed11d50e84",
       "symbol": "harmonic_oscillator"
     },
     {
@@ -269,7 +269,7 @@
         "insufficient arithmetic intensity",
         "precision drift"
       ],
-      "candidate_id": "fc9cfee9f1d414d4e66a506ea9c3ac9852274fe9ad38c2618bc6addcffc35bfd",
+      "candidate_id": "aa10facc6179bcd6d6429ed0a70c94b88a10667aa46b8ed7ecfd28867da4b10c",
       "category": "numeric-python-loop",
       "claim_boundary": "Static source evidence only. A candidate does not establish that code is a material hotspot, that an accelerator is available, or that performance, numerical equivalence, convergence, physical validity, applicability, energy use, or deployment safety will improve.",
       "confidence": "medium",
@@ -288,11 +288,11 @@
         "warp",
         "cupy"
       ],
-      "line": 76,
+      "line": 82,
       "path": "tsao_computation/validation/scientific_benchmarks.py",
       "runtime_status": "unprofiled",
       "score": 73,
-      "source_sha256": "dd3cc620d651a2dfb0e0a2143c21ef934b0188d23194fb6fdc3dd6d5afbfed1f",
+      "source_sha256": "c4c0bf79a19ee2388c9e4f4d089cbac42212515108e177d8e96c05ed11d50e84",
       "symbol": "steady_conduction"
     },
     {
@@ -308,7 +308,7 @@
         "insufficient arithmetic intensity",
         "precision drift"
       ],
-      "candidate_id": "220cc978bdd43e4c95c3cc93bf304d3af9f3195c5aa9ccbc1b9887d184d837ab",
+      "candidate_id": "20dcdb80414216a04589037281cf4e4ff9afcca0846e0a023e74ac98960c6479",
       "category": "numeric-python-loop",
       "claim_boundary": "Static source evidence only. A candidate does not establish that code is a material hotspot, that an accelerator is available, or that performance, numerical equivalence, convergence, physical validity, applicability, energy use, or deployment safety will improve.",
       "confidence": "medium",
@@ -327,11 +327,11 @@
         "warp",
         "cupy"
       ],
-      "line": 107,
+      "line": 113,
       "path": "tsao_computation/validation/scientific_benchmarks.py",
       "runtime_status": "unprofiled",
       "score": 72,
-      "source_sha256": "dd3cc620d651a2dfb0e0a2143c21ef934b0188d23194fb6fdc3dd6d5afbfed1f",
+      "source_sha256": "c4c0bf79a19ee2388c9e4f4d089cbac42212515108e177d8e96c05ed11d50e84",
       "symbol": "poiseuille_flow"
     },
     {
@@ -1764,6 +1764,6 @@
   "root": ".",
   "scope": "full-tree",
   "source_files": 215,
-  "source_lines": 32014,
-  "source_tree_sha256": "c55a0e8d375d5fb5e420f1d966bb910d0508e46f5719408d4ba065a69e7cfdfb"
+  "source_lines": 32268,
+  "source_tree_sha256": "9377bc63bb52b4f54ac54e3f48457968db4c2d85cf5413d98f1d6bb084183d79"
 }

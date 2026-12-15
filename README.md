@@ -1,202 +1,148 @@
 # TsaoSciComputation
 
-**A scientific-computation control plane: turn a question into an explicit calculation contract, an authorized run and reviewable evidence.**
+**Plan a simulation, check its numbers and trace a result back to the inputs that produced it.**
 
-[简体中文](README.zh-CN.md) · [Root Skill](SKILL.md) · [Implementation guide](docs/scientific-contracts.md) · [Capabilities](capability-index/README.md) · [Acceptance](README_ACCEPTANCE.md)
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Cable example](#plan-a-cable-study) · [API and equations](docs/scientific-contracts.md) · [Agent instructions](SKILL.md) · [Verification](#verification)
 
 ![version](https://img.shields.io/badge/version-3.0.4-2563eb)
 
-![AI-generated architecture: question, contract, bounded execution and evidence review](docs/assets/readme-vnext/hero.en.svg)
+TsaoSciComputation is a Python toolkit for computational scientists. You can run a heat balance from a JSON file, prepare a multiphysics study and check whether an output has enough evidence for review. The local checks use the Python standard library. An external simulation needs a separately installed solver, suitable inputs and authorization.
 
-*Figure 1. AI-generated illustrative architecture. The SVG is an accessibility wrapper containing one complete, unchanged generated PNG; it adds no drawn labels or geometry. The software prepares and checks evidence. External engines, licenses and scientific approval remain separate. [Image originals, exact prompts and provenance](docs/assets/ai-generated/README.md).*
+## Quick start
 
-## What runs here
-
-The repository implements Python contracts, weighted keyword routing, local numerical checks, adapter-specific command preparation, controlled subprocess execution, output parsing and evidence governance. A routed method is a declared integration path. A completed process, a converged calculation and an accepted scientific claim have separate meanings.
-
-| Task | Implemented entry point | Result and boundary |
-|---|---|---|
-| Turn a question into a plan | [Router](tsao_computation/routing/router.py), [calculation contract](tsao_computation/contracts/calculation.py) | Ranked keyword matches and explicit assumptions; the score is not a probability |
-| Evaluate a local check | [Allowlisted invocations](tsao_computation/orchestration/planner.py) | Balance, convergence, uncertainty, fixed references, units or evidence-gate results |
-| Prepare an external calculation | [Adapter protocols](tsao_computation/adapters/base.py) | GROMACS, Quantum ESPRESSO, ORCA or declared Python-driver arguments; other protocols need implementation |
-| Run an authorized plan | [Execution runner](tsao_computation/execution/runner.py), [resources](tsao_computation/execution/resources.py) | Exact executable/input/environment identity, resource admission, timeout containment and partial batch evidence |
-| Transfer an observable between scales | [ScientificQuantity](tsao_computation/scientific_quantity.py), [handoff](tsao_computation/contracts/handoff.py) | Units, conditions, reference state, uncertainty and immutable payload identity |
-| Review a claim | [Acceptance gate](tsao_computation/validation/acceptance.py), [confidence](tsao_computation/validation/confidence.py) | Missing evidence and verified approval checks; no automatic scientific certification |
-
-<!-- SUPER_SKILL_ORCHESTRATION:START -->
-### Inventory is a routing contract
-
-The current registries contain **164 capabilities, 27 external adapters and 20 workflows**. The orchestration layer declares **23 methods, 13 acceleration strategies and seven trusted local functions**. Inspect them with `list capabilities`, `list adapters`, `list workflows`, `list methods` and `list invocations`.
-
-These counts describe registered contracts and integration paths. They do not mean that 27 numerical engines or 23 numerical algorithms are bundled. Generic service, container, scheduler and Skill targets are plan-only until an independently authorized implementation supplies execution evidence. See [orchestration documentation](docs/orchestration.md) and its [machine-readable audit](reports/ULTIMATE_COMPUTATION_SUPER_SKILL_AUDIT.json).
-<!-- SUPER_SKILL_ORCHESTRATION:END -->
-
-## Start with a local result
-
-Python **3.10+** is required. The permanent CI matrix covers **Windows and Linux**, using Python 3.10 and 3.13. The package has no mandatory third-party runtime dependencies; validation and release tooling are installed separately from the hash-locked toolchain.
+Use Python 3.10 or later on Windows or Linux. Run these commands from a terminal. If you already have the source, start in the repository root and run the last line.
 
 ```bash
 git clone https://github.com/SUNHAOJUN22/TsaoSciComputation.git
 cd TsaoSciComputation
-python -m venv .venv
+python -m tsao_computation invoke balance-check --payload examples/cable-fem/heat-balance.json --execute
 ```
 
-Activate with `source .venv/bin/activate` on Linux or `.venv\Scripts\Activate.ps1` in Windows PowerShell, then run:
+The [sample input](examples/cable-fem/heat-balance.json) describes one cable segment during a heating interval. Of 10 W supplied, 7 W leaves as heat and the stored energy increases at 3 W. The residual is $10-7-3=0$ W. Look for this `output` object in the JSON response.
+
+```json
+{
+  "normalized_residual": 0.0,
+  "passed": true,
+  "residual": 0.0,
+  "tolerance": 1e-08
+}
+```
+
+**Try a failed balance.** Copy the file, change `outputs` to `6.9` and pass the new path to `--payload`. The residual is approximately 0.1 W and the normalized error is 0.01. The command runs successfully while `output.passed` is `false`. Check that field in automation. The response also records the request and result SHA-256 digests.
+
+Use the same units, time interval and control volume for all three terms. `accumulation` is positive for stored energy increasing with time. The program divides the absolute residual by the largest absolute term, assigning zero error to an all-zero balance. The tolerance in this example is dimensionless and applies only to these illustrative inputs.
+
+![AI-generated overview of calculation contracts, execution and review](docs/assets/readme-vnext/hero.en.svg)
+
+## Plan a cable study
+
+How do temperature, electric field and stress change across a cable under a load cycle? Start with the [cable FEM contract](examples/cable-fem/contract.json). It names the observables, material inputs, boundary conditions and validation checks.
 
 ```bash
-python -m pip install --require-hashes --only-binary=:all: -r requirements-ci.txt
-python -m pip install --no-index --no-deps --no-build-isolation -e '.[validation,quality,security]'
-python -m tsao_computation --version
-python -m tsao_computation route "DFT to MD to CFD with explicit uncertainty and handoff validation"
-python -m tsao_computation validate-contract examples/dft-md-cfd/contract.json --strict
-python -m tsao_computation plan examples/dft-md-cfd/contract.json --strict
-python -m tsao_computation invoke scientific-benchmarks --execute
+python -m tsao_computation validate-contract examples/cable-fem/contract.json --strict
+python -m tsao_computation plan examples/cable-fem/contract.json --strict
 ```
 
-The example contract is a **preparation template**. It contains methodological intentions and placeholders requiring real material, geometry, parameter and reference data. Strict validation checks the contract's completeness and structure; it does not establish the truth of those inputs. The final command executes eight repository-local analytical/invariant checks, not a third-party solver.
+The first command returns the checked specification. The second returns a nine-stage plan for `multiphysics`, using `finite-element` and `multiphysics` methods.
 
-For a small, fully local Python calculation:
+| Inspect | What to look for | What to supply for your study |
+|---|---|---|
+| `ready_for_preflight` and `blockers` | The example returns `true` and `[]` | Replace template values with geometry, load history and traceable material properties |
+| `validation_plan` | Charge and energy balance, temperature measurements, mechanical checks | Define mesh and time-step tolerances and identify independent measurements |
+| `evidence_plan` | Required outputs, hashes and review points | Retain the mesh, material data, original solver output and review record |
+
+A complete template is ready for preflight. It contains no computed temperature or field profile. For other problems, start with [PP percolation](examples/pp-percolation), [extrusion CFD](examples/extrusion-cfd), [polymerization](examples/polymerization-pbe) or [all twelve templates](examples).
+
+## Check quantities and uncertainty
+
+For a cross-model transfer, convert the value and its uncertainty together. This example converts a **temperature interval** of 6 °F with a standard uncertainty of 1.8 °F. An absolute temperature uses `degF` or `K` and a different conversion rule.
 
 ```python
 from decimal import Decimal
-
 from tsao_computation import ScientificQuantity
-from tsao_computation.uncertainty import combine_independent
-from tsao_computation.validation import balance_check, convergence_check
 
-pressure = ScientificQuantity(
-    value=Decimal("1.25"),
-    unit="MPa",
-    dimension=(-1, 1, -2, 0, 0, 0, 0),
-    source_id="synthetic-readme-example",
+rise = ScientificQuantity(
+    value=Decimal("6"),
+    unit="delta_degF",
+    dimension=(0, 0, 0, 1, 0, 0, 0),
+    source_id="example-temperature-rise",
     basis="REFERENCE",
-    uncertainty=Decimal("0.05"),
+    uncertainty=Decimal("1.8"),
 )
-converted = pressure.convert(unit="Pa", dimension=pressure.dimension)
-assert converted.value == Decimal("1250000")
-assert converted.uncertainty == Decimal("50000")
-assert converted.source_quantity_digest == pressure.digest
-assert balance_check(10.0, 7.0, 3.0, tolerance=1e-12)["passed"]
-assert convergence_check([1.0, 1.0000001], absolute_tolerance=1e-6)["passed"]
-assert combine_independent(3.0, 4.0, 0.0) == 5.0
+kelvin = rise.convert(unit="delta_K", dimension=rise.dimension)
+assert kelvin.value == Decimal("3." + "3" * 49)
+assert kelvin.uncertainty == Decimal("1")
+assert kelvin.source_quantity_digest == rise.digest
+print(kelvin.value, kelvin.uncertainty)
 ```
 
-Hash-locked dependencies and update policy are documented in [CI_DEPENDENCY_POLICY.md](docs/CI_DEPENDENCY_POLICY.md). A dependency hash proves file identity; vulnerability assessment is a separate release concern.
+The conversion rounds once to 50 significant decimal digits. The [handoff record](tsao_computation/contracts/handoff.py) also carries conditions, reference state and applicability. Combine independent standard uncertainties in a common unit by root sum of squares. Correlated terms require a covariance model.
 
-## Physics references, with their assumptions
+![AI-generated illustration of reference equations for transport, mechanics and uncertainty](docs/assets/ai-generated/algorithm.png)
 
-![AI-generated physics references: ideal chain, laminar pipe flow, oscillator and independent uncertainty](docs/assets/ai-generated/algorithm.png)
+Run eight [analytical and numerical checks](docs/scientific-contracts.md#reference-fixtures) for conduction, pipe flow, two reactor models, an oscillator, an ideal chain, parallel plates and electrothermal balance.
 
-*Figure 2. AI-generated illustration of implemented reference relations. The chain check evaluates a covariance identity without random sampling. The oscillator uses unit mass and stiffness. The uncertainty rule needs nonnegative, uncorrelated standard components in a common unit. These are not measured curves.*
+```bash
+python -m tsao_computation invoke scientific-benchmarks --execute
+```
 
-The eight deterministic cases in [`scientific_benchmarks.py`](tsao_computation/validation/scientific_benchmarks.py) exercise a fixed set of analytic limits and numerical invariants:
-
-| Reference | Relation | Assumptions and actual check |
-|---|---|---|
-| Steady conduction | $T(x)=T_L+(T_R-T_L)x/L$ | Constant properties, no source; finite-difference linear profile |
-| Poiseuille flow | $Q=\pi\Delta pR^4/(8\mu L)$ | Steady, incompressible, Newtonian, fully developed no-slip pipe flow; radial quadrature |
-| First-order CSTR | $C=C_{in}/(1+k\tau)$ | Ideal steady mixing; reaction-balance residual |
-| First-order PFR | $C/C_0=e^{-k\tau}$ | Constant first-order rate; RK4 integration |
-| Harmonic oscillator | $H=(x^2+v^2)/2$ | Dimensionless unit mass/stiffness, unit initial amplitude; velocity-Verlet drift |
-| Ideal isotropic chain | $\langle R^2\rangle=Nb^2$ | Independent segments; trace of diagonal covariance, no sampled ensemble |
-| Parallel plates | $\lvert\mathcal E\rvert=V/d$ | Linear potential without edge effects; central difference |
-| Electrothermal balance | $VI=I^2R=G\Delta T$ | Steady lumped heat loss and constant coefficients |
-
-$N$ is segment count, $b$ segment length, $\mu$ viscosity, $k$ a rate constant, $\tau$ residence time and $G$ thermal conductance. $R$ denotes pipe radius or resistance in the corresponding row. Inputs must use one consistent unit basis. Each fixture has its own fixed parameters and tolerance; a passing fixture does not validate an arbitrary material, discretization or external solver. [Parameters, tolerances and source mappings](docs/scientific-contracts.md#reference-fixtures).
-
-**Statistical mechanics provides the interpretation, not an unimplemented solver claim.** At fixed $N,V,T>0$, $Z=\sum_i e^{-\beta E_i}$, $p_i=e^{-\beta E_i}/Z$ and $F=-k_BT\ln Z$, with $\beta=(k_BT)^{-1}$. Choosing the ensemble, energy model and observable is part of the scientific contract. The current chain reference is a closed-form limit; this package does not thereby implement a partition-function solver or establish adequate sampling. [Theory and implementation boundary](docs/scientific-contracts.md#statistical-mechanics-context), grounded in [Tong's statistical-physics notes](https://www.damtp.cam.ac.uk/user/tong/statphys/statmechhtml/S1.html).
-
-## Technical route
-
-![AI-generated concise technical route with convergence, conservation and evidence-identity equations](docs/assets/ai-generated/roadmap.png)
-
-*Figure 3. AI-generated technical route. Declare units and assumptions, prepare a strict plan, authorize its exact identity, preserve outputs, check the numerical and physical conditions, then obtain independent review. Missing execution or approval evidence remains a hold.*
-
-The implemented scalar gates are compact, but their preconditions matter:
-
-$$
-\Delta=|x_n-x_{n-1}|,\quad
-\tau=\max\!\left(a,r\max(|x_n|,|x_{n-1}|)\right),\quad
-\Delta\le\tau,
-$$
-
-$$
-e_b=\frac{|\operatorname{fsum}(I,-O,-A)|}{\max(|I|,|O|,|A|)}\le\varepsilon,
-\qquad u_c=\operatorname{hypot}(u_1,\ldots,u_k).
-$$
-
-[`convergence_check`](tsao_computation/validation/numerical.py) checks finite admitted values and compares the **final pair**; it does not prove global convergence, grid independence or adequate mixing. The threshold uses `max`, not an additive rule. [`balance_check`](tsao_computation/validation/physical.py) uses **positive accumulation** $A$ in $I-O-A$ and common units/time basis. Relative tolerances have no implicit one-unit floor; an all-zero balance is exact, and near-zero convergence tolerance must be supplied explicitly as an absolute tolerance. [`combine_independent`](tsao_computation/uncertainty/model.py) does not propagate covariance. The [implementation guide](docs/scientific-contracts.md) retains the full quantity, parser, handoff, resource, ledger and approval contracts.
+Each item in `output` includes its reference, observed value, error, tolerance and pass flag. These checks exercise fixed mathematical cases. A material model still needs its own validation data.
 
 ## Choose an execution path
 
-| Situation | Next step | Evidence needed |
+<!-- SUPER_SKILL_ORCHESTRATION:START -->
+
+The [catalog](capability-index/README.md) covers 164 capabilities, 27 adapter records and 20 workflows. The [planner](docs/orchestration.md) provides 23 method families, 13 acceleration strategies and seven local functions you can run with `invoke --execute`. Use `python -m tsao_computation list invocations` to inspect `trusted_local_execution`.
+
+| Goal | Entry point | Scope |
 |---|---|---|
-| No solver installed | `route` → strict contract → `plan` | Observable, units, conditions, assumptions, parameter sources and validation plan |
-| Small local calculation | Registered `invoke` or Python API | Admitted values, tolerance interpretation and result record |
-| Existing GROMACS / QE / ORCA | Probe → engine input → exact-plan authorization → execution | Binary, input and environment identity; CPU/GPU/license claim |
-| Python-module adapter | Select its own interpreter and declared `.py` driver | Module-location and interpreter identity; environments are not interchangeable |
-| Multiscale study | Qualify upstream → immutable handoff → downstream | Units, reference state, uncertainty and overlapping applicability at each transfer |
-| Proposed native or GPU acceleration | Profile → reference → equivalence → matched workload timing | Method/build/device identity, numerical tolerance and complete end-to-end cost |
+| Find a workflow | `route` | Weighted keyword matching. Review the terms and alternatives before selecting a method. |
+| Check a local result | `invoke` | Supply a JSON file with `--payload`. Omit `--execute` to inspect the invocation plan. |
+| Prepare a solver | [Adapter protocols](docs/scientific-contracts.md#execution-protocols) | GROMACS, Quantum ESPRESSO, ORCA and declared Python drivers have command builders. Other entries need their own implementation. |
+| Run an approved command | [Runner](tsao_computation/execution/runner.py) | Authorization binds the executable, input bytes, environment and working directory. New plans start with execution disabled. |
+| Evaluate acceleration | [Native core](native/README.md) and [profiler](docs/scientific-contracts.md#performance-admission) | Check numerical equivalence before timing matched workloads. Device discovery only reports what is visible to the process. |
 
-[`Adapter.build_command()`](tsao_computation/adapters/base.py) builds `mdrun -s system.tpr` for GROMACS, `-i scf.in` for QE, `water.inp` for ORCA and `driver.py` for declared Python-module adapters. GROMACS preprocessing is separate. Other registry entries have no generic runnable command. New plans start with `execute_allowed=False`; local `invoke --execute` remains restricted to the seven registered functions. [Full execution and isolated-discovery contract](docs/scientific-contracts.md#execution-protocols).
+<!-- SUPER_SKILL_ORCHESTRATION:END -->
 
-The parser observes supplied text: positive completion and convergence markers are separate, negative markers veto their corresponding claim, and an earlier run's success cannot qualify a later truncated run. Preserve original output bytes alongside parser identity and the process record. Parser `validated` stays false. [Parser implementation](tsao_computation/adapters/base.py).
-
-## Performance evidence and native boundaries
-
-The [profiler](tsao_computation/performance/runner.py) records wall/process time, Python peak allocation, median, MAD, P95 and operation throughput for the stated workload. Static count admission precedes setup/operation, including every count in a materialized batch. Counts must be actual integers with the required minima; valid large integers are retained without a blanket $2^{53}$ cutoff. [Sample admission](tsao_computation/performance/model.py) rejects boolean, nonfinite, overflowing and nonzero-to-zero time conversions while preserving representable subnormals and signed zero.
-
-**Measured throughput is checked after execution.** A finite operation count divided by a short measured time can still overflow; that result is rejected without rolling back the operation. Zero measured duration keeps the existing finite fallback and is not evidence of infinite speed. Count admission does not prevalidate arbitrary iterable side effects, callable behavior or all metadata. Defaults are seven repeats and one warmup; a qualified comparison still needs matched inputs, cache policy, environment and numerical equivalence. [Detailed performance contract](docs/scientific-contracts.md#performance-admission).
-
-The optional [C++ native core](native/README.md) exposes a versioned C ABI and a Python `ctypes` bridge for CPU/OpenMP/optional CUDA Runtime discovery. Device discovery is not a scientific kernel benchmark. The pure-Python package remains usable without CUDA. [CMake commands and acceleration decision process](docs/scientific-contracts.md#native-build-and-qualification).
-
-## Verification
-
-```bash
-python scripts/verify_all.py --profile all
-python scripts/verify_native_core.py
-python scripts/verify_all.py --profile benchmark
-python -m pytest -q tests/test_performance_v9.py tests/test_performance_optimizations.py
-python scripts/run_large_parser_regression.py
-python scripts/final_acceptance_preflight.py --json
-```
-
-`all` executes the original quality, core and package profiles. It includes Ruff, formatting, Mypy, Bandit, repository security scanning, controlled mutation, the complete pytest suite, **95% total coverage**, critical-module coverage, scientific references, Schema/registry audits, generated-file checks, reproducible source/wheel builds, isolated installation, SBOMs and checksums. Native C ABI and benchmark/performance commands remain additional gates. The large-parser regression uses generated local text, not measured solver output.
-
-<!-- CURRENT_MAIN_VERIFICATION:START -->
-### Qualification belongs to an exact commit
-
-| Metadata | Value |
-|---|---|
-| Version | 3.0.4 |
-
-Use the permanent [CI workflow](.github/workflows/ci.yml) and original artifacts for the commit being deployed. Historical files under `reports/` are snapshots. Neither a previous green run nor focused tests qualify a newer commit. Six-hour regression requires original receipts binding the exact source SHA, elapsed successful test-process time and all failure evidence; this README does not predeclare its completion. External engines remain **EXTERNAL_HOLD** until their independent evidence is provided.
-<!-- CURRENT_MAIN_VERIFICATION:END -->
+![AI-generated workflow from numerical checks to independent review](docs/assets/ai-generated/roadmap.png)
 
 ## External approval contract
 
-The [acceptance gate](tsao_computation/validation/acceptance.py) requires seven strict boolean evidence predicates: completed, parsed, converged, physically validated, uncertainty quantified, applicability confirmed and evidence bound. A valid artifact SHA-256 and a verified, time-bounded independent approval are additional requirements. The deployment supplies trusted keys; caller-written approval flags do not suffice. Handoff `checked` and `validated` also remain distinct. [Exact governance limits](docs/scientific-contracts.md#48-acceptance-is-an-evidence-gate).
+A process may finish with unconverged results. The [parser](tsao_computation/adapters/base.py) records completion and convergence separately. The [numerical check](tsao_computation/validation/numerical.py) compares only the final pair of observations against the larger of the absolute and relative thresholds. Mesh independence requires a refinement study.
 
-Use `EXTERNAL_HOLD` when external execution, method-specific validation or independent approval is missing. The [bilingual acceptance guide](README_ACCEPTANCE.md) explains what the delivery preflight actually checks. Historical reports and green checks do not qualify a changed source tree.
+The [acceptance gate](tsao_computation/validation/acceptance.py) checks completion, parsing, convergence, physical validation, quantified uncertainty, applicability and evidence binding. Acceptance also requires an artifact digest and valid independent approval for that digest. Keep `EXTERNAL_HOLD` when required external evidence is missing. See [review procedures](README_ACCEPTANCE.md) and [confidence levels](tsao_computation/validation/confidence.py).
 
-## The seven-repository research route
+## Verification
 
-![AI-generated seven-repository scientific research overview](docs/assets/ai-generated/seven-repo-roadmap.png)
+To install the package for use outside the source directory, run `python -m pip install .` in a virtual environment. To reproduce the repository checks, use a fresh environment instead. Create it with `python -m venv .venv` and activate it with `source .venv/bin/activate` on Linux or `.\.venv\Scripts\Activate.ps1` in PowerShell.
 
-*Figure 4. Shared AI-generated research roadmap. This repository provides computation contracts and evidence controls within the broader research route. The diagram describes intended handoffs; it does not prove that the seven repositories form an already executed pipeline. [Original generation receipt](docs/assets/ai-generated/manifest.json).*
+```bash
+python -m pip install --require-hashes --only-binary=:all: -r requirements-ci.txt
+python -m pip install --no-index --no-deps --no-build-isolation -e ".[validation,quality,security]"
+python scripts/verify_all.py --profile all
+python scripts/verify_all.py --profile benchmark
+```
 
-## Maintenance and deeper documentation
+The `all` profile checks code quality, tests, the 95% coverage threshold, registries, schemas, the source manifest, reproducible archives and wheel installation. The benchmark reports local performance separately. For the optional C++20 bridge, install CMake and a compiler and run `python scripts/verify_native_core.py`. See the [full verification procedure](docs/scientific-contracts.md#verification-profiles-and-maintenance).
 
-Read the [bilingual implementation guide](docs/scientific-contracts.md), [architecture](docs/architecture.md), [scientific validation](docs/scientific-validation.md), [orchestration](docs/orchestration.md), [scenario examples](examples), [release policy](docs/release.md) and [third-party boundary](THIRD_PARTY.md). For a refused contract or numeric input, correct the source record and retain the failure. For a changed executable, input, unit conversion or model, rebuild the affected plan and evidence. Do not fill missing observations with zero or write an acceptance flag to substitute for review.
+<!-- CURRENT_MAIN_VERIFICATION:START -->
 
-All four current figures are complete imagegen outputs; the first uses a compatibility wrapper. The **43 historical Scientific Research Console V13 SVGs** remain in the [historical visual atlas](assets/visuals/README.md) under its original [design and safety policy](assets/visuals/DESIGN_SYSTEM.md). Historical diagrams are text-linked or clearly archived; they are not represented as the new AI-generated artwork. The maintained source index below is a text-only index.
+| Source metadata | Value |
+|---|---|
+| Version | 3.0.4 |
+| Maintained branch | `main` |
+| CI platforms | Windows and Linux, Python 3.10 and 3.13 |
 
-`main` is the sole authoritative long-lived branch. Windows and Linux are the supported delivery platforms. No commercial solver, license or private dataset is bundled. [MIT license](LICENSE) · [Citation metadata](CITATION.cff).
+<!-- CURRENT_MAIN_VERIFICATION:END -->
+
+Use the [CI results](https://github.com/SUNHAOJUN22/TsaoSciComputation/actions/workflows/ci.yml) for the exact commit under review. Check [unreleased API changes](CHANGELOG.md#unreleased) before upgrading. Signed receipt verification needs the expected request, capability and executor identities from your own execution context. [Release process](docs/release.md) · [Dependency policy](docs/CI_DEPENDENCY_POLICY.md) · [MIT license](LICENSE) · [Citation](CITATION.cff)
 
 <!-- CURRENT_MAIN_ACCEPTANCE_V2:START -->
-### Maintained source index
 
-[Adapter and parser](tsao_computation/adapters/base.py) · [Execution record](tsao_computation/execution/runner.py) · [Convergence](tsao_computation/validation/numerical.py) · [Uncertainty](tsao_computation/uncertainty/model.py) · [Legacy localized architecture](docs/current-main/tsao-scicomputation-current-main-en.svg)
+## Research workflow and source guides
 
-The equations and strategies above describe current code. Concept figures and historical artifacts are not execution attestations. Changed source requires fresh qualification.
+![AI-generated overview of proposed research handoffs across seven repositories](docs/assets/ai-generated/seven-repo-roadmap.png)
+
+This toolkit supplies calculation plans and evidence records. Each connection in the overview needs separate integration testing. The four illustrations are AI-generated diagrams. [Image provenance](docs/assets/ai-generated/README.md) · [Architecture](docs/architecture.md) · [Scientific validation](docs/scientific-validation.md) · [V13 visual atlas](assets/visuals/README.md) · [Visual specifications](assets/visuals/DESIGN_SYSTEM.md)
 <!-- CURRENT_MAIN_ACCEPTANCE_V2:END -->

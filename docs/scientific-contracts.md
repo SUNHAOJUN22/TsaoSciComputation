@@ -43,7 +43,7 @@ python -m tsao_computation plan-acceleration gromacs --solver-evidence .tsao-com
 
 These are availability and bounded version-discovery operations. `version-probed-unqualified` and `evidence-bound-unqualified` still require numerical qualification. Missing executables, incomplete evidence or unsupported protocols remain explicit holds.
 
-Python module discovery uses an isolated `-I -S` subprocess without importing parent packages, executing `sitecustomize` or processing `.pth` hooks. Requests may be grouped only for adapters using the same invocation interpreter; different virtual-environment entry points remain separate. Grouped discovery has no cross-call availability cache. See [isolation tests](../tests/test_module_probe_isolation.py), [grouped probe tests](../tests/test_grouped_adapter_probe.py) and [interpreter execution tests](../tests/test_python_environment_execution.py).
+Python module discovery uses an isolated `-I -S` subprocess without importing parent packages, executing `sitecustomize` or processing `.pth` hooks. On Linux the probe checks the selected environment’s installation scheme for both pure Python and platform-specific packages, including Debian interpreters that omit the virtual environment’s directory under `-S`. Requests may be grouped only for adapters using the same invocation interpreter; different virtual-environment entry points remain separate. Grouped discovery has no cross-call availability cache. See [isolation tests](../tests/test_module_probe_isolation.py), [grouped probe tests](../tests/test_grouped_adapter_probe.py) and [interpreter execution tests](../tests/test_python_environment_execution.py).
 
 ## Implemented mathematical contracts
 
@@ -70,6 +70,8 @@ $$
 For example, `degC` uses $o_s=273.15$, while `degF` uses $o_s=459.67$, $a_s=5$, $d_s=9$. Temperature intervals use the `delta_` units and zero offset. Absolute temperatures and intervals cannot be interconverted. An uncertainty magnitude is scaled, never shifted by an absolute-temperature offset.
 
 [`ScientificQuantity.convert`](../tsao_computation/scientific_quantity.py) uses a fully specified **50-significant-digit, round-half-even Decimal context**, independent of the caller's precision, rounding mode, exponent limits and traps. Absolute-temperature admission uses an exact zero-kelvin boundary and requires $T>0\,\mathrm K$. The supported nonzero decimal exponent range is $[-308,308]$. A conversion can still round at 50 digits or fail when its resulting quantity violates that range or physical boundary; it is not arbitrary-precision symbolic arithmetic.
+
+The conversion combines both temperature offsets before scaling the observation. It keeps the numerator exact and rounds only at the final division. For example, a 6 °F interval and a 6 °F uncertainty both become 10/3 K at the same precision. Recompute affected derived quantities and their digests before reusing earlier evidence.
 
 Boolean values, unknown units, incompatible dimensions, negative uncertainty and a supplied factor contradicting the registry are rejected. Conversion records `basis="DERIVED"` and the original quantity digest. A digest identifies the canonical recorded representation, not equivalence between all differently formatted or differently unitized quantities. Regression: [Decimal context isolation](../tests/test_decimal_context_isolation.py).
 
@@ -172,7 +174,7 @@ $$
 
 $C$: completed; $P$: parsed; $V$: converged; $F$: physically validated; $U$: uncertainty quantified; $D$: applicability confirmed; $E$: evidence bound. $H$ is a valid artifact SHA-256 and $A_{\mathrm{verified}}$ is at least one valid, time-bounded external attestation with the required scope and role. These flags are declared evidence inputs, not an autonomous scientific truth detector.
 
-The built-in gate verifies HMAC-SHA256 attestations using trusted keys supplied **outside** the result record. It requires scope `scientific-result-acceptance`, role `independent-domain-reviewer`, and distinct requester/approver identities. C5 additionally requires signed decision-scope, safety-review and independent-reproduction evidence. Duplicate eligible nonces cannot count for different governance purposes. The implementation is not a persistent cross-request replay database, institutional identity service or key-revocation system; deployments must supply those controls where required. The separate public `acceptance_is_verified` API delegates signature verification to a consumer-provided verifier and accepts only the literal result `True`.
+The built-in gate verifies HMAC-SHA256 attestations using trusted keys supplied **outside** the result record. It requires scope `scientific-result-acceptance`, role `independent-domain-reviewer`, and distinct requester/approver identities. C5 additionally requires signed decision-scope, safety-review and independent-reproduction evidence. Duplicate eligible nonces cannot count for different governance purposes. The implementation is not a persistent cross-request replay database, institutional identity service or key-revocation system; deployments must supply those controls where required. The separate public `acceptance_is_verified` API delegates signature verification to a consumer-provided verifier and accepts only the literal result `True`. Its companion `require_verified_acceptance` returns the same immutable envelope that was verified, even if a callback changes the input mapping. Supply identities and detached signatures as nonempty strings and SHA-256 digests as 64 ASCII hex digits.
 
 ### 4.9 Local provenance has a finite storage contract
 
@@ -201,7 +203,7 @@ Do not repair missing evidence by writing `accepted=true`, inventing values or r
 
 ## Reference fixtures
 
-The [`BENCHMARKS` tuple](../tsao_computation/validation/scientific_benchmarks.py) runs these eight deterministic cases. The values below are hard-coded reference inputs, not measurements. The float fixtures do not carry unit metadata; use a coherent unit basis when interpreting dimensional formulas.
+The [`BENCHMARKS` tuple](../tsao_computation/validation/scientific_benchmarks.py) runs these eight deterministic cases. The values below are hard-coded reference inputs, not measurements. The benchmark checks reject booleans, numeric text, nonfinite values and nonzero inputs that become zero when converted to float. The float fixtures do not carry unit metadata; use a coherent unit basis when interpreting dimensional formulas.
 
 | Function | Fixed inputs / discretization | Compared quantity | Tolerance rule |
 |---|---|---|---|

@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .numerical import _finite_scalar
+
 
 @dataclass(frozen=True)
 class BenchmarkResult:
@@ -31,9 +33,13 @@ def assess(
     tolerance: float,
     invariant: str,
 ) -> BenchmarkResult:
-    values = (observed, expected, tolerance)
-    if not all(math.isfinite(value) for value in values):
-        raise ValueError("benchmark values and tolerance must be finite")
+    if any(
+        isinstance(x, (str, bytes, bytearray, memoryview)) for x in (observed, expected, tolerance)
+    ):
+        raise ValueError("benchmark inputs must be numeric")
+    observed = _finite_scalar(observed, name="benchmark observation")
+    expected = _finite_scalar(expected, name="benchmark reference")
+    tolerance = _finite_scalar(tolerance, name="benchmark tolerance")
     if tolerance < 0:
         raise ValueError("benchmark tolerance must be non-negative")
     try:

@@ -129,3 +129,34 @@ def test_valid_temperature_checks_do_not_set_the_callers_decimal_flags() -> None
         )
         assert quantity.convert(unit="K", dimension=TEMPERATURE).value == Decimal("298.15")
         assert not any(context.flags.values())
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "value", "expected"),
+    [
+        ("degC", "C", "1e-308", "1e-308"),
+        ("C", "degC", "-1e-75", "-1e-75"),
+        ("degF", "degF", "1e-64", "1e-64"),
+        ("degF", "degC", "32." + "0" * 59 + "9", "5e-60"),
+        ("degC", "degF", "-40", "-40"),
+        ("degC", "K", "0", "273.15"),
+        ("degF", "degC", "32", "0"),
+        ("K", "degC", "273.15" + "0" * 77 + "1", "1e-80"),
+    ],
+)
+def test_affine_conversion_preserves_small_offsets(
+    source: str, target: str, value: str, expected: str
+) -> None:
+    quantity = ScientificQuantity(Decimal(value), source, TEMPERATURE, "probe")
+    with localcontext(Context(prec=2, traps=[Inexact, Rounded])):
+        result = quantity.convert(unit=target, dimension=TEMPERATURE)
+    assert result.value == Decimal(expected)
+    assert result.source_quantity_digest == quantity.digest
+
+
+def test_uncertainty_rounds_once_with_the_same_scale_as_a_temperature_interval() -> None:
+    quantity = ScientificQuantity(
+        Decimal("6"), "delta_degF", TEMPERATURE, "probe", uncertainty=Decimal("6")
+    )
+    result = quantity.convert(unit="delta_K", dimension=TEMPERATURE)
+    assert result.value == result.uncertainty == Decimal("3." + "3" * 49)

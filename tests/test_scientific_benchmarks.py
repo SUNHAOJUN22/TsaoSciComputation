@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -58,3 +59,15 @@ def test_invalid_benchmark_values_fail_closed(
 ) -> None:
     with pytest.raises(ValueError):
         assess("invalid", "test", observed, expected, tolerance, "invalid")
+
+
+@pytest.mark.parametrize("field", ["observed", "expected", "tolerance"])
+@pytest.mark.parametrize(
+    "invalid",
+    [True, False, 10**500, Decimal("1e-500"), "1.0"],
+    ids=["true", "false", "overflow", "underflow", "text"],
+)
+def test_benchmark_inputs_must_retain_finite_numeric_meaning(field: str, invalid: object) -> None:
+    values = {"observed": 1.0, "expected": 1.0, "tolerance": 0.0, field: invalid}
+    with pytest.raises(ValueError):
+        assess("invalid", "test", invariant="scalar contract", **values)  # type: ignore[arg-type]

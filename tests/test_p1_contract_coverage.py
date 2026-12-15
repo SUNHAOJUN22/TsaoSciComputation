@@ -354,3 +354,34 @@ def test_provenance_ledger_integrity_lock_and_tamper_paths(tmp_path) -> None:
             locked.append("STARTED", {})
     finally:
         locked.lock_path.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid"),
+    [
+        ("request_id", False),
+        ("capability_id", None),
+        ("executor_id", 42),
+        ("signature", []),
+        ("signature_scheme", {}),
+        ("stdout_digest", int("1" * 64)),
+        ("stderr_digest", "ﬀ" * 32),
+    ],
+)
+def test_signed_receipt_does_not_coerce_evidence_to_text(field: str, invalid: object) -> None:
+    with pytest.raises(ValueError, match=field):
+        receipt(**{field: invalid})
+
+
+@pytest.mark.parametrize(
+    "field", ["capability_id", "executor_id", "signature", "signature_scheme", "command_digest"]
+)
+def test_capability_rejects_non_string_metadata(field: str) -> None:
+    with pytest.raises(ValueError):
+        capability(**{field: None})
+
+
+def test_capability_verifier_requires_an_ascii_hex_command_digest() -> None:
+    cap = capability(command_digest="f" * 64)
+    for invalid in ("ﬀ" * 32, None):
+        assert not cap.is_verified(verifier=lambda *_: True, command_digest=invalid, now=NOW)  # type: ignore[arg-type]
